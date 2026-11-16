@@ -49,7 +49,9 @@ import { OtrosIngresosTable } from "@/components/dashboard/OtrosIngresosTable";
 import { OtrosEgresosForm } from "@/components/forms/OtrosEgresosForm";
 import { OtrosEgresosTable } from "@/components/dashboard/OtrosEgresosTable";
 import { FinanciamientoPanel } from "@/components/dashboard/FinanciamientoPanel";
-import { getAllComprasDolares } from "@/app/actions/dolares";
+import { ComprasDolaresUnidadPanel } from "@/components/dashboard/ComprasDolaresUnidadPanel";
+import { isUnidadOtra } from "@/lib/types";
+import { getAllComprasDolares, getComprasDolaresByUnidad, getIngresosByUnidad } from "@/app/actions/dolares";
 import { getChoferPerformanceData } from "@/app/actions/chofer";
 import { getOtrosIngresos } from "@/app/actions/otros_ingresos";
 import { getOtrosEgresos } from "@/app/actions/otros_egresos";
@@ -176,7 +178,7 @@ export default async function DashboardPage({
   try {
     if (activeTab === "general" || activeTab === "dolares" || activeTab === "chofer") {
       globalData = await getGlobalDashboardData(dateFilter);
-    } else if (activeTab !== "nueva-unidad" && activeTab !== "otros-ingresos") {
+    } else if (activeTab !== "nueva-unidad" && activeTab !== "otros-ingresos" && activeTab !== "dolares-unidad") {
       dashboardData = await getDashboardData(activeUnidadId, dateFilter);
     }
   } catch (err) {
@@ -218,7 +220,15 @@ export default async function DashboardPage({
     pagosFinanciamiento = await getPagosFinanciamiento();
   }
 
-  if (error || (!dashboardData && !globalData && activeTab !== "nueva-unidad" && activeTab !== "otros-ingresos")) {
+  // Compra de Dólares por Unidad tipo "Otra"
+  let comprasDolaresUnidad: ComprasDolares[] = [];
+  let ingresosUnidadOtra: { monto_ingreso: number; dolares: number; fecha: string }[] = [];
+  if (activeTab === "dolares-unidad" && !error) {
+    comprasDolaresUnidad = await getComprasDolaresByUnidad(activeUnidadId);
+    ingresosUnidadOtra  = await getIngresosByUnidad(activeUnidadId);
+  }
+
+  if (error || (!dashboardData && !globalData && activeTab !== "nueva-unidad" && activeTab !== "otros-ingresos" && activeTab !== "dolares-unidad")) {
     return (
       <main className="min-h-screen bg-background text-white">
         {ErrorHeader}
@@ -232,18 +242,21 @@ export default async function DashboardPage({
   }
 
   const { 
-    unidad, 
+    unidad: unidadDashboard, 
     financialSummary, 
     oilChangeStatus, 
     ultimosIngresos,
     ultimosRegistrosMantenimiento,
   } = dashboardData || {};
 
+  // Para tabs que no cargan dashboardData (dolares-unidad), obtener la unidad del array
+  const unidad = unidadDashboard ?? (unidades.find((u) => u.id === activeUnidadId) as typeof unidadDashboard);
+
   // Render principal con Layout (Sidebar + Main)
   return (
     <div className="flex min-h-screen bg-background text-white">
       {/* ===== SIDEBAR (Izquierda) ===== */}
-      <Sidebar activeUnidadId={activeUnidadId} isAdmin={isAdmin} />
+      <Sidebar activeUnidadId={activeUnidadId} isAdmin={isAdmin} tipoUnidad={dashboardData?.unidad?.tipo_unidad ?? unidades.find(u => u.id === activeUnidadId)?.tipo_unidad} />
 
       {/* ===== CONTENIDO PRINCIPAL (Derecha) ===== */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -328,6 +341,7 @@ export default async function DashboardPage({
                   {activeTab === "ingresos" && `Ingresos Diarios: ${unidad?.numero_unidad || unidad?.placa}`}
                   {activeTab === "datos" && `Datos de la Unidad: ${unidad?.numero_unidad || unidad?.placa}`}
                   {activeTab === "reporte" && `Reporte de Mantenimiento: ${unidad?.numero_unidad || unidad?.placa}`}
+                  {activeTab === "dolares-unidad" && `Compra de Dólares: ${unidad?.numero_unidad || unidad?.placa}`}
                 </h2>
                 <p className="mt-1 text-slate-400 text-sm">
                   {activeTab === "general" 
@@ -342,6 +356,8 @@ export default async function DashboardPage({
                     ? "Registra y revisa ingresos adicionales en dólares o bolívares. Se suman al Resumen de Unidad."
                     : activeTab === "otros-egresos"
                     ? "Registra y revisa egresos y gastos adicionales en dólares o bolívares. Se descuentan del Resumen de Unidad y General."
+                    : activeTab === "dolares-unidad"
+                    ? `Gestión de compra de dólares exclusiva para esta unidad (${unidad?.tipo_unidad}).`
                     : `Vehículo ${unidad?.marca} ${unidad?.modelo} (${unidad?.anio}) · ${unidad?.placa}`
                   }
                 </p>
@@ -774,10 +790,12 @@ export default async function DashboardPage({
             {activeTab === "dolares" && (() => {
               const totalBolivaresAcumulados =
                 globalData?.financialSummary?.totalBolivaresAcumulados ??
-                globalData?.resumenPorUnidad?.reduce(
-                  (sum: number, u: any) => sum + (u.totalIngresosBolivares ?? 0),
-                  0
-                ) ?? 0;
+                globalData?.resumenPorUnidad
+                  ?.filter((u: any) => !isUnidadOtra(u.tipo_unidad))
+                  ?.reduce(
+                    (sum: number, u: any) => sum + (u.totalIngresosBolivares ?? 0),
+                    0
+                  ) ?? 0;
               const totalBsGastadoDolares =
                 globalData?.financialSummary?.totalBsUsadosCompras ?? 0;
               const totalBolivaresDisponibles =
@@ -802,7 +820,7 @@ export default async function DashboardPage({
                           {formatBs(totalBolivaresAcumulados)}
                         </p>
                         <p className="text-xs text-cyan-400/80 mt-1">
-                          Recaudado en total por todas las unidades ({unidades.length} vehículos)
+                          Recaudado en total por las unidades de la flota ({globalData?.unidadesCount ?? unidades.filter((u) => !isUnidadOtra(u.tipo_unidad)).length} vehículos)
                         </p>
                       </div>
                     </div>
@@ -851,8 +869,8 @@ export default async function DashboardPage({
                         Nueva Compra
                       </h3>
                       <ComprasDolaresForm
-                        unidades={unidades}
-                        unidad={unidad}
+                        unidades={unidades.filter((u) => !isUnidadOtra(u.tipo_unidad))}
+                        unidad={unidad && !isUnidadOtra(unidad.tipo_unidad) ? unidad : undefined}
                         bolivaresAcumulados={totalBolivaresAcumulados}
                         bolivaresDisponibles={totalBolivaresDisponibles}
                       />
@@ -901,6 +919,18 @@ export default async function DashboardPage({
                   pagos={pagosFinanciamiento}
                   unidades={unidades}
                   activeUnidadId={activeUnidadId}
+                />
+              </section>
+            )}
+
+            {/* TAB: COMPRA DE DÓLARES POR UNIDAD (solo unidades tipo "Otra") */}
+            {activeTab === "dolares-unidad" && unidad && (
+              <section>
+                <ComprasDolaresUnidadPanel
+                  unidad={unidad}
+                  compras={comprasDolaresUnidad}
+                  ingresos={ingresosUnidadOtra}
+                  otrosIngresos={[]}
                 />
               </section>
             )}

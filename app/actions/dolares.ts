@@ -1,17 +1,15 @@
 "use server";
 
-// ============================================================
-// SERVER ACTIONS — Compra de Dólares
-// app/actions/dolares.ts
-// ============================================================
+// getComprasDolaresByUnidadConIngresos:
+// Devuelve las compras de dólares de una unidad específica
+// junto con los ingresos de esa unidad (ingresos_unidad + otros_ingresos)
+// para calcular los bolívares disponibles.
 
 import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase";
-import type { ActionResult, ComprasDolares } from "@/lib/types";
+import { isUnidadOtra } from "@/lib/types";
+import type { ActionResult, ComprasDolares, OtroIngreso } from "@/lib/types";
 
-// -------------------------------------------------------
-// Registrar una compra de dólares
-// -------------------------------------------------------
 export async function registrarCompraDolaresAction(
   _prevState: ActionResult<ComprasDolares>,
   formData: FormData
@@ -69,7 +67,7 @@ export async function registrarCompraDolaresAction(
     return { success: false, error: `Error al guardar: ${error.message}` };
   }
 
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true, data: data as ComprasDolares };
 }
 
@@ -96,7 +94,7 @@ export async function eliminarCompraDolaresAction(
     return { success: false, error: `Error al eliminar: ${error.message}` };
   }
 
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -120,7 +118,8 @@ export async function getComprasDolaresByUnidad(
 }
 
 // -------------------------------------------------------
-// Obtener todas las compras de dólares (global para todas las unidades)
+// Obtener todas las compras de dólares (global para unidades de la flota principal)
+// Excluye las compras pertenecientes a unidades tipo "Otra".
 // -------------------------------------------------------
 export async function getAllComprasDolares(): Promise<ComprasDolares[]> {
   const supabase = await createSupabaseServerClient();
@@ -128,12 +127,24 @@ export async function getAllComprasDolares(): Promise<ComprasDolares[]> {
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   if (userError || !user) return [];
 
+  // Consultar unidades para identificar cuáles son tipo "Otra"
+  const { data: unidades } = await supabase
+    .from("unidades")
+    .select("id, tipo_unidad")
+    .eq("user_id", user.id);
+
+  const idsOtra = new Set(
+    (unidades ?? []).filter((u) => isUnidadOtra((u as any).tipo_unidad)).map((u) => u.id)
+  );
+
   const { data, error } = await supabase
     .from("compras_dolares")
-    .select("*, unidades(placa, numero_unidad, marca, modelo)")
+    .select("*, unidades(placa, numero_unidad, marca, modelo, tipo_unidad)")
     .eq("user_id", user.id)
     .order("fecha", { ascending: false })
     .limit(100);
+
+  let list = data ?? [];
 
   if (error) {
     const { data: fallbackData } = await supabase
@@ -142,8 +153,71 @@ export async function getAllComprasDolares(): Promise<ComprasDolares[]> {
       .eq("user_id", user.id)
       .order("fecha", { ascending: false })
       .limit(100);
-    return (fallbackData ?? []) as ComprasDolares[];
+    list = fallbackData ?? [];
   }
 
-  return (data ?? []) as ComprasDolares[];
+  // Filtrar para excluir compras de unidades tipo "Otra"
+  const comprasFiltradas = list.filter((c: any) => !c.unidad_id || !idsOtra.has(c.unidad_id));
+
+  return comprasFiltradas as ComprasDolares[];
+}
+
+// -------------------------------------------------------
+// Obtener ingresos de una unidad (ingresos_unidad e ingresos_diarios_f) para
+// calcular el saldo disponible en la vista de Compra de
+// Dólares por Unidad tipo "Otra".
+// -------------------------------------------------------
+export async function getIngresosByUnidad(
+  unidadId: number
+): Promise<{ monto_ingreso: number; dolares: number; fecha: string }[]> {
+  const supabase = await createSupabaseServerClient();
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const [comunRes, fRes] = await Promise.all([
+    supabase
+      .from("ingresos_unidad")
+      .select("monto_ingreso, dolares, fecha")
+      .eq("unidad_id", unidadId)
+      .eq("user_id", user.id)
+      .order("fecha", { ascending: false }),
+    supabase
+      .from("ingresos_diarios_f")
+      .select("monto_ingreso, dolares, fecha")
+      .eq("unidad_id", unidadId)
+      .eq("user_id", user.id)
+      .order("fecha", { ascending: false }),
+  ]);
+
+  const list = [
+    ...(comunRes.data ?? []),
+    ...(fRes.data ?? []),
+  ].sort((a, b) => {
+    const dateA = a.fecha ? new Date(a.fecha).getTime() : 0;
+    const dateB = b.fecha ? new Date(b.fecha).getTime() : 0;
+    return dateB - dateA;
+  });
+
+  return list as { monto_ingreso: number; dolares: number; fecha: string }[];
+}
+
+// -------------------------------------------------------
+// Obtener Otros Ingresos de una unidad (vinculados por user)
+// Se devuelven todos porque otros_ingresos no tiene unidad_id.
+// Solo se usa para visualización del saldo.
+// -------------------------------------------------------
+export async function getOtrosIngresosByUsuario(): Promise<OtroIngreso[]> {
+  const supabase = await createSupabaseServerClient();
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data } = await supabase
+    .from("otros_ingresos")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("fecha", { ascending: false });
+
+  return (data ?? []) as OtroIngreso[];
 }

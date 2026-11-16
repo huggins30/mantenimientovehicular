@@ -7,7 +7,7 @@
 
 import { useActionState, useState, useEffect } from "react";
 import { registrarCompraDolaresAction } from "@/app/actions/dolares";
-import type { ActionResult, ComprasDolares, Unidad } from "@/lib/types";
+import { isUnidadOtra, type ActionResult, type ComprasDolares, type Unidad } from "@/lib/types";
 import {
   DollarSign,
   CalendarDays,
@@ -131,11 +131,17 @@ export function ComprasDolaresForm({
       )}
 
       <form action={action} className="space-y-4">
-        <input
-          type="hidden"
-          name="unidad_id"
-          value={unidad?.id || (unidades && unidades[0]?.id) || ""}
-        />
+        {(() => {
+          const primeraValida = unidades?.find((u) => !isUnidadOtra(u.tipo_unidad));
+          const unidadValida = unidad && !isUnidadOtra(unidad.tipo_unidad) ? unidad : primeraValida;
+          return (
+            <input
+              type="hidden"
+              name="unidad_id"
+              value={unidadValida?.id || ""}
+            />
+          );
+        })()}
 
         {/* Fecha */}
         <div className="space-y-1.5">

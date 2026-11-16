@@ -7,7 +7,7 @@
 
 import { useActionState, useState, useEffect } from "react";
 import { editarUnidadAction } from "@/app/actions/unidades";
-import type { ActionResult, Unidad } from "@/lib/types";
+import { isUnidadOtra, type ActionResult, type Unidad } from "@/lib/types";
 import {
   Car,
   Hash,
@@ -131,7 +131,7 @@ export function EditUnitForm({ unidad }: EditUnitFormProps) {
             <select
               id="tipo_unidad"
               name="tipo_unidad"
-              defaultValue={unidad.tipo_unidad || "Unidad Comun"}
+              defaultValue={isUnidadOtra(unidad.tipo_unidad) ? "Otra" : (unidad.tipo_unidad || "Unidad Comun")}
               required
               className="
                 w-full rounded-xl border border-white/10 bg-[#16162a]
@@ -144,7 +144,6 @@ export function EditUnitForm({ unidad }: EditUnitFormProps) {
               <option value="Unidad Comun" className="bg-[#16162a] text-white">Unidad Comun</option>
               <option value="Fraternidad" className="bg-[#16162a] text-white">Fraternidad</option>
               <option value="Otra" className="bg-[#16162a] text-white">Otra (No suma al Resumen General)</option>
-              <option value="Otros" className="bg-[#16162a] text-white">Otros (No suma al Resumen General)</option>
             </select>
           </div>
         </div>

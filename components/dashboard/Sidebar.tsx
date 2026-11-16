@@ -20,18 +20,21 @@ import {
   Wallet,
   CreditCard,
 } from "lucide-react";
+import { isUnidadOtra } from "@/lib/types";
 import { useState } from "react";
 
 interface SidebarProps {
   activeUnidadId: number;
   isAdmin?: boolean;
+  tipoUnidad?: string | null;
 }
 
 
-export function Sidebar({ activeUnidadId, isAdmin = false }: SidebarProps) {
+export function Sidebar({ activeUnidadId, isAdmin = false, tipoUnidad }: SidebarProps) {
   const searchParams = useSearchParams();
   const activeTab = searchParams.get("tab") || "resumen";
   const [isOpen, setIsOpen] = useState(false);
+  const esUnidadOtra = isUnidadOtra(tipoUnidad);
 
   const menuItems = [
     {
@@ -294,6 +297,45 @@ export function Sidebar({ activeUnidadId, isAdmin = false }: SidebarProps) {
                 </Link>
               );
             })}
+
+            {/* Compra de Dólares por Unidad: solo visible para unidades tipo "Otra" */}
+            {esUnidadOtra && (
+              <Link
+                href={`/?unidad=${activeUnidadId}&tab=dolares-unidad`}
+                onClick={() => setIsOpen(false)}
+                className={`
+                  group flex items-center gap-4 rounded-xl px-4 py-3 transition-all duration-200
+                  ${
+                    activeTab === "dolares-unidad"
+                      ? "bg-yellow-500/15 ring-1 ring-yellow-500/30"
+                      : "hover:bg-white/5"
+                  }
+                `}
+              >
+                <div
+                  className={`
+                    flex h-10 w-10 items-center justify-center rounded-lg transition-colors
+                    ${
+                      activeTab === "dolares-unidad"
+                        ? "bg-yellow-500 text-slate-900 shadow-lg shadow-yellow-500/20"
+                        : "bg-white/5 text-slate-400 group-hover:bg-white/10 group-hover:text-white"
+                    }
+                  `}
+                >
+                  <DollarSign className="h-5 w-5" strokeWidth={1.5} />
+                </div>
+                <div>
+                  <p
+                    className={`text-sm font-medium ${
+                      activeTab === "dolares-unidad" ? "text-yellow-300 font-bold" : "text-slate-300"
+                    }`}
+                  >
+                    Compra de Dólares
+                  </p>
+                  <p className="text-xs text-slate-500">Solo esta unidad</p>
+                </div>
+              </Link>
+            )}
           </nav>
           
           <div className="p-4 border-t border-white/10 space-y-3">

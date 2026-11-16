@@ -6,6 +6,7 @@
 // ============================================================
 
 import { createSupabaseServerClient } from "@/lib/supabase";
+import { isUnidadOtra } from "@/lib/types";
 import type { ChoferPerformanceGroup, ChoferIngresoDetalle } from "@/lib/types";
 
 export interface ChoferDateFilter {
@@ -73,7 +74,12 @@ export async function getChoferPerformanceData(
   ]);
 
   const unidades = unidadesRes.data ?? [];
-  const unidadMap = new Map(unidades.map((u) => [u.id, u]));
+  // Excluir unidades tipo "Otra": sus ingresos se manejan por separado
+  const unidadesFiltradas = unidades.filter((u) => !isUnidadOtra((u as any).tipo_unidad));
+  const idsExcluidos = new Set(
+    unidades.filter((u) => isUnidadOtra((u as any).tipo_unidad)).map((u) => u.id)
+  );
+  const unidadMap = new Map(unidadesFiltradas.map((u) => [u.id, u]));
 
   // Combinar registros
   const rawComun = (ingresosComunRes.data ?? []).map((i) => ({
@@ -97,7 +103,7 @@ export async function getChoferPerformanceData(
   }));
 
   const allRecords = [...rawComun, ...rawF].filter((r) =>
-    matchesDateFilter(r.fecha, filter)
+    matchesDateFilter(r.fecha, filter) && !idsExcluidos.has(r.unidad_id)
   );
 
   // Agrupar por operador y unidad_id

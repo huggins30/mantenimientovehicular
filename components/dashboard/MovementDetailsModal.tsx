@@ -33,6 +33,7 @@ import type {
   FinancialSummary,
   Unidad,
 } from "@/lib/types";
+import { isUnidadOtra } from "@/lib/types";
 
 export type MetricType =
   | "ingresos_dolares"
@@ -805,7 +806,7 @@ export function MovementDetailsModal({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
-                      {resumenPorUnidad.map((u) => {
+                      {resumenPorUnidad.filter((u) => !isUnidadOtra(u.tipo_unidad)).map((u) => {
                         const totGastos =
                           (u.totalGastosRepuestos ?? 0) +
                           (u.totalMantenimientoAceite ?? 0) +

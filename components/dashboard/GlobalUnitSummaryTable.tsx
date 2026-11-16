@@ -168,12 +168,12 @@ function ReporteModal({
           </button>
         </div>
 
-        {/* Aviso unidades clasificadas como Otra / Otros */}
+        {/* Aviso unidades clasificadas como Otra */}
         {isUnidadOtra(row.tipo_unidad) && (
           <div className="mx-6 mt-4 flex items-center gap-2 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-2">
             <EyeOff className="h-4 w-4 text-yellow-400 shrink-0" />
             <p className="text-xs text-yellow-300 font-medium">
-              Esta unidad está clasificada como <strong>Otra / Otros</strong> — sus ingresos y egresos <strong>no se incluyen</strong> en el Resumen General de la flota.
+              Esta unidad está clasificada como <strong>Otra</strong> — sus ingresos y egresos <strong>no se incluyen</strong> en el Resumen General de la flota.
             </p>
           </div>
         )}
@@ -458,8 +458,8 @@ export function GlobalUnitSummaryTable({ resumen }: GlobalUnitSummaryTableProps)
                 <td className="px-5 py-4 text-xs font-bold uppercase tracking-widest text-slate-400">
                   Total Flota
                   {hayUnidadesOtra && (
-                    <span className="ml-1.5 inline-flex items-center gap-1 rounded border border-yellow-500/30 bg-yellow-500/10 px-1 py-0.5 text-[9px] text-yellow-400 font-semibold" title="Las unidades tipo Otra/Otros están excluidas de estos totales">
-                      <EyeOff className="h-2 w-2" />excl. Otra/Otros
+                    <span className="ml-1.5 inline-flex items-center gap-1 rounded border border-yellow-500/30 bg-yellow-500/10 px-1 py-0.5 text-[9px] text-yellow-400 font-semibold" title="Las unidades tipo Otra están excluidas de estos totales">
+                      <EyeOff className="h-2 w-2" />excl. Otra
                     </span>
                   )}
                 </td>
