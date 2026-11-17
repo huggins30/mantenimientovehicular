@@ -329,6 +329,7 @@ export interface DashboardData {
   otrosIngresos?: OtroIngreso[];
   otrosEgresos?: OtroEgreso[];
   pagosFinanciamiento?: PagoFinanciamiento[];
+  comprasDolares?: ComprasDolares[];
 }
 
 /** Resultado genérico de un Server Action */

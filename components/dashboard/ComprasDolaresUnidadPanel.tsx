@@ -88,8 +88,16 @@ export function ComprasDolaresUnidadPanel({ unidad, compras, ingresos, otrosIngr
 
   // ---- Compras: totales ----
   const totalDolaresComprados = compras.reduce((s, c) => s + (Number(c.cantidad_dolares) || 0), 0);
-  const totalBsGastado = compras.reduce((s, c) => s + (Number(c.costo_bolivares) || 0), 0);
+  const totalBsGastado = compras.reduce(
+    (s, c) =>
+      s +
+      (Number(c.costo_bolivares) ||
+        ((Number(c.cantidad_dolares) || 0) * (Number(c.tasa_cambio) || 0)) ||
+        0),
+    0
+  );
   const bolivaresDisponibles = totalBsGeneral - totalBsGastado;
+  const totalDolaresNeto = totalIngresosUSD + totalOtrosIngUSD + totalDolaresComprados;
 
   const totalPages = Math.max(1, Math.ceil(compras.length / PAGE_SIZE));
   const pageData = compras.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
@@ -108,27 +116,33 @@ export function ComprasDolaresUnidadPanel({ unidad, compras, ingresos, otrosIngr
     <div className="space-y-6">
       {/* ── Resumen de Ingresos de la Unidad ── */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Ingresos Bs */}
+        {/* Ingresos Bs (Neto tras compras) */}
         <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-5 flex items-center gap-4">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/20 ring-1 ring-cyan-500/30 shrink-0">
             <Banknote className="h-5 w-5 text-cyan-400" strokeWidth={1.5} />
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ingresos en Bs</p>
-            <p className="font-mono text-lg font-bold text-cyan-300">{formatBs(totalBsGeneral)}</p>
-            <p className="text-xs text-cyan-400/70 mt-0.5">Generados por esta unidad</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ingresos en Bs (Neto)</p>
+            <p className={`font-mono text-lg font-bold ${bolivaresDisponibles >= 0 ? "text-cyan-300" : "text-red-300"}`}>
+              {formatBs(bolivaresDisponibles)}
+            </p>
+            <p className="text-xs text-cyan-400/70 mt-0.5">
+              Bruto {formatBs(totalBsGeneral)} − Usado {formatBs(totalBsGastado)}
+            </p>
           </div>
         </div>
 
-        {/* Ingresos USD */}
+        {/* Ingresos USD (Total con compras) */}
         <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 flex items-center gap-4">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/20 ring-1 ring-emerald-500/30 shrink-0">
             <DollarSign className="h-5 w-5 text-emerald-400" strokeWidth={1.5} />
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ingresos en USD</p>
-            <p className="font-mono text-lg font-bold text-emerald-300">{formatUSD(totalIngresosUSD + totalOtrosIngUSD)}</p>
-            <p className="text-xs text-emerald-400/70 mt-0.5">Generados por esta unidad</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Total en Dólares</p>
+            <p className="font-mono text-lg font-bold text-emerald-300">{formatUSD(totalDolaresNeto)}</p>
+            <p className="text-xs text-emerald-400/70 mt-0.5">
+              Fletes ({formatUSD(totalIngresosUSD)}) + Comprados ({formatUSD(totalDolaresComprados)})
+            </p>
           </div>
         </div>
 
@@ -162,7 +176,7 @@ export function ComprasDolaresUnidadPanel({ unidad, compras, ingresos, otrosIngr
             <p className={`font-mono text-lg font-bold ${bolivaresDisponibles >= 0 ? "text-violet-300" : "text-red-300"}`}>
               {formatBs(bolivaresDisponibles)}
             </p>
-            <p className="text-xs text-slate-500 mt-0.5">Tras compras de divisas</p>
+            <p className="text-xs text-slate-500 mt-0.5">Saldo restante para compras</p>
           </div>
         </div>
       </section>
@@ -353,7 +367,7 @@ export function ComprasDolaresUnidadPanel({ unidad, compras, ingresos, otrosIngr
                             {(c.tasa_cambio || 0).toLocaleString("es-VE", { minimumFractionDigits: 2 })}
                           </td>
                           <td className="px-4 py-3 text-right font-mono text-cyan-300 whitespace-nowrap">
-                            {formatBs(c.costo_bolivares)}
+                            {formatBs(Number(c.costo_bolivares) || ((Number(c.cantidad_dolares) || 0) * (Number(c.tasa_cambio) || 0)))}
                           </td>
                           <td className="px-4 py-3 text-center">
                             <button

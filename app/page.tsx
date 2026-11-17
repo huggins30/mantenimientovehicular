@@ -542,6 +542,7 @@ export default async function DashboardPage({
                       otrosIngresos: dashboardData?.otrosIngresos || [],
                       otrosEgresos: dashboardData?.otrosEgresos || [],
                       pagosFinanciamiento: dashboardData?.pagosFinanciamiento || [],
+                      comprasDolares: dashboardData?.comprasDolares || [],
                     }}
                   />
                 </section>

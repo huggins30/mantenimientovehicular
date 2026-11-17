@@ -318,8 +318,7 @@ export function MovementDetailsModal({
 
     switch (metricType) {
       case "ingresos_dolares": {
-        const list = movimientos.ingresos ?? [];
-        return list
+        const list = (movimientos.ingresos ?? [])
           .filter((i) => (Number(i.dolares) || 0) > 0)
           .filter((i) =>
             matchSearch(
@@ -344,11 +343,41 @@ export function MovementDetailsModal({
               : undefined,
             tag: i.tipo,
           }));
+
+        const comprasList = (movimientos.comprasDolares ?? [])
+          .filter((c) => (Number(c.cantidad_dolares) || 0) > 0)
+          .filter((c) =>
+            matchSearch(
+              c.fecha,
+              "Compra de Dólares",
+              c.notas,
+              isGlobal ? getUnitLabel(c.unidad_id) : undefined
+            )
+          )
+          .map((c) => {
+            const costoBs = Number(c.costo_bolivares) || ((Number(c.cantidad_dolares) || 0) * (Number(c.tasa_cambio) || 0));
+            return {
+              id: `compra-${c.id}`,
+              fecha: c.fecha,
+              unidadId: c.unidad_id,
+              concepto: "Compra de Dólares",
+              detalle: c.notas || `Tasa: Bs ${(Number(c.tasa_cambio) || 0).toLocaleString("es-VE", { minimumFractionDigits: 2 })}`,
+              comprobante: undefined,
+              montoPrincipal: formatUSD(Number(c.cantidad_dolares) || 0),
+              montoSecundario: `Costo: Bs ${costoBs.toLocaleString("es-VE", { minimumFractionDigits: 2 })}`,
+              tag: "Compra Divisas",
+            };
+          });
+
+        return [...list, ...comprasList].sort((a, b) => {
+          const dateA = a.fecha ? new Date(a.fecha).getTime() : 0;
+          const dateB = b.fecha ? new Date(b.fecha).getTime() : 0;
+          return dateB - dateA;
+        });
       }
 
       case "ingresos_bolivares": {
-        const list = movimientos.ingresos ?? [];
-        return list
+        const list = (movimientos.ingresos ?? [])
           .filter((i) => (Number(i.monto_ingreso) || 0) > 0)
           .filter((i) =>
             matchSearch(
@@ -377,6 +406,36 @@ export function MovementDetailsModal({
               tag: i.tipo,
             };
           });
+
+        const comprasBsList = (movimientos.comprasDolares ?? [])
+          .filter((c) => (Number(c.cantidad_dolares) || 0) > 0)
+          .filter((c) =>
+            matchSearch(
+              c.fecha,
+              "Compra de Dólares",
+              c.notas,
+              isGlobal ? getUnitLabel(c.unidad_id) : undefined
+            )
+          )
+          .map((c) => {
+            const costoBs = Number(c.costo_bolivares) || ((Number(c.cantidad_dolares) || 0) * (Number(c.tasa_cambio) || 0));
+            return {
+              id: `compra-bs-${c.id}`,
+              fecha: c.fecha,
+              unidadId: c.unidad_id,
+              concepto: "Compra de Dólares (Salida Bs)",
+              detalle: `Comprados: $${(Number(c.cantidad_dolares) || 0).toFixed(2)} (@ ${Number(c.tasa_cambio) || 0}/$)`,
+              comprobante: undefined,
+              montoPrincipal: `− ${formatBs(costoBs)}`,
+              tag: "Compra Divisas",
+            };
+          });
+
+        return [...list, ...comprasBsList].sort((a, b) => {
+          const dateA = a.fecha ? new Date(a.fecha).getTime() : 0;
+          const dateB = b.fecha ? new Date(b.fecha).getTime() : 0;
+          return dateB - dateA;
+        });
       }
 
       case "gastos_repuestos": {

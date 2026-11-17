@@ -158,9 +158,10 @@ export async function getDashboardData(
 
       supabase
         .from("compras_dolares")
-        .select("cantidad_dolares, costo_bolivares, tasa_cambio, fecha")
+        .select("*")
         .eq("unidad_id", unidadId)
-        .eq("user_id", user.id),
+        .eq("user_id", user.id)
+        .order("fecha", { ascending: false }),
 
       supabase
         .from("otros_ingresos")
@@ -218,10 +219,24 @@ export async function getDashboardData(
   const otrosEgresos = rawOtrosEgresos.filter((o) => matchesDateFilter(o.fecha, filter));
 
   // ---- Cálculos financieros ----
-  // Las compras de dólares son operaciones globales de tesorería:
-  // no restan bolívares ni agregan dólares comprados a nivel de unidad individual.
-  const totalDolaresComprados = 0;
-  const totalBsUsadosCompras = 0;
+  const esOtra = isUnidadOtra(unidad.tipo_unidad);
+
+  // Para unidades tipo "Otra", la compra de dólares es exclusiva de esa unidad:
+  // suma los dólares comprados y descuenta los bolívares utilizados.
+  // Para unidades regulares, las compras de divisas son de tesorería global.
+  const totalDolaresComprados = esOtra
+    ? comprasDolares.reduce((sum, c) => sum + (Number(c.cantidad_dolares) || 0), 0)
+    : 0;
+  const totalBsUsadosCompras = esOtra
+    ? comprasDolares.reduce(
+        (sum, c) =>
+          sum +
+          (Number(c.costo_bolivares) ||
+            ((Number(c.cantidad_dolares) || 0) * (Number(c.tasa_cambio) || 0)) ||
+            0),
+        0
+      )
+    : 0;
 
   // Gastos en Bs directos (NO convertidos a USD) — incluye montos abonados de financiados
   const totalGastosBsDirecto = registrosMantenimiento.reduce((sum, r) =>
@@ -229,19 +244,26 @@ export async function getDashboardData(
   );
 
   // monto_ingreso ya tiene las deducciones de operador/colector aplicadas (factor 0.7675)
-  // Ingresos en Bs recaudados por la unidad (sin restar compra global de divisas).
+  // Ingresos en Bs recaudados brutos por la unidad
   const totalIngresosBolivaresBruto =
     ingresos.reduce((sum, i) => sum + (i.monto_ingreso ?? 0), 0);
 
-  // totalIngresosBolivares = ingreso disponible en Bs generado por la unidad
-  const totalIngresosBolivares = totalIngresosBolivaresBruto;
+  // totalIngresosBolivares = ingreso neto disponible en Bs generado por la unidad
+  // (Para unidad "Otra", se descuentan los bolívares usados en comprar dólares)
+  const totalIngresosBolivares = esOtra
+    ? totalIngresosBolivaresBruto - totalBsUsadosCompras
+    : totalIngresosBolivaresBruto;
   const totalIngresos = totalIngresosBolivares;
 
-  const totalIngresosDolares =
+  // Ingresos en Dólares: para unidad "Otra", suma los fletes recaudados en $ más los dólares comprados
+  const totalIngresosDolaresBruto =
     ingresos.reduce(
       (sum, i) => sum + (Number(i.dolares) || 0),
       0
     );
+  const totalIngresosDolares = esOtra
+    ? totalIngresosDolaresBruto + totalDolaresComprados
+    : totalIngresosDolaresBruto;
 
   // Los gastos de mantenimiento se separan en repuestos, mano de obra y mantenimiento de aceite
   const totalGastosRepuestos = registrosMantenimiento.reduce(
@@ -376,6 +398,7 @@ export async function getDashboardData(
     otrosIngresos,
     otrosEgresos,
     pagosFinanciamiento: uPagosFinanciamiento,
+    comprasDolares,
   };
 }
 
@@ -651,27 +674,46 @@ export async function getGlobalDashboardData(filter?: DashboardDateFilter): Prom
   // Desglose por unidad
   const resumenPorUnidad: ResumenPorUnidad[] = unidades.map((u) => {
     const uid = u.id;
+    const isOtra = isUnidadOtra((u as any).tipo_unidad);
     const uIngresosList = ingresos.filter((i) => i.unidad_id === uid);
-    // Las compras de dólares son globales: solo restan bolívares en el Resumen Global, NO del resumen por unidad
-    const uDolaresComprados = 0;
-    const uBsUsadosCompras = 0;
+    const uCompras = comprasDolares.filter((c) => c.unidad_id === uid);
+
+    // Para unidades tipo "Otra", las compras de dólares son de la propia unidad
+    const uDolaresComprados = isOtra
+      ? uCompras.reduce((s, c) => s + (Number(c.cantidad_dolares) || 0), 0)
+      : 0;
+    const uBsUsadosCompras = isOtra
+      ? uCompras.reduce(
+          (s, c) =>
+            s +
+            (Number(c.costo_bolivares) ||
+              ((Number(c.cantidad_dolares) || 0) * (Number(c.tasa_cambio) || 0)) ||
+              0),
+          0
+        )
+      : 0;
 
     // Gastos en Bs directos por unidad (NO convertidos)
     const uGastosBsDirecto = registrosMantenimiento
       .filter((r) => r.unidad_id === uid)
       .reduce((s, r) => s + (Number(r.precio_bs_repuestos) || 0) + (Number(r.precio_bs_mano_obra) || 0), 0);
 
-    // Ingresos en Bs propios recaudados por la unidad (sin restar compra de divisas global)
+    // Ingresos en Bs propios recaudados por la unidad
     const uIngresosBolivaresBruto =
       uIngresosList.reduce((s, i) => s + (i.monto_ingreso ?? 0), 0);
 
-    // Ingresos Bs por unidad: recaudación real de la unidad. NO se restan compras de dólares globales ni gastos directos.
-    const uIngresosBolivares = uIngresosBolivaresBruto;
+    // Ingresos Bs por unidad: para unidad "Otra", se descuentan los Bs usados en compras de divisas
+    const uIngresosBolivares = isOtra
+      ? uIngresosBolivaresBruto - uBsUsadosCompras
+      : uIngresosBolivaresBruto;
     const uIngresos = uIngresosBolivares;
 
-    // Ingresos en $ propios recaudados por la unidad
-    const uIngresosDolares =
+    // Ingresos en $ propios recaudados por la unidad (para "Otra", se suman los dólares comprados)
+    const uIngresosDolaresBruto =
       uIngresosList.reduce((s, i) => s + (Number(i.dolares) || 0), 0);
+    const uIngresosDolares = isOtra
+      ? uIngresosDolaresBruto + uDolaresComprados
+      : uIngresosDolaresBruto;
 
     const uGastos = registrosMantenimiento.filter((r) => r.unidad_id === uid).reduce((s, r) => s + ((r as any).rep_subtotal ?? 0), 0);
     const uManoObra = registrosMantenimiento.filter((r) => r.unidad_id === uid).reduce((s, r) => s + ((r as any).mo_costo ?? 0), 0);
