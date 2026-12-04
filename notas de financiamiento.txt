@@ -1,0 +1,2 @@
+Financiamiento debe ser global, muestra en cada unidad pero se agrupa todo, pero el registro de los pagos debe ser actualizado para cada unida
+ordenar Dashboard, Bs, Dolares y que muestre lo gastado en bs para la comprar en dolares
