@@ -399,3 +399,28 @@ export interface ChoferPerformanceGroup {
   detalles: ChoferIngresoDetalle[];
 }
 
+// -------------------------------------------------------
+// Helpers para metadatos de monto financiado en notas
+// -------------------------------------------------------
+export function parseFinanciadoMonto(
+  notas?: string | null
+): { usd: number; bs: number } | null {
+  if (!notas) return null;
+  const match = notas.match(/<!--FINANCIADO_MONTO:([\s\S]*?)-->/);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(match[1]);
+    return {
+      usd: Number(parsed?.usd) || 0,
+      bs: Number(parsed?.bs) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function stripFinanciadoMontoTag(notas?: string | null): string {
+  if (!notas) return "";
+  return notas.replace(/<!--FINANCIADO_MONTO:[\s\S]*?-->/g, "").trim();
+}
+

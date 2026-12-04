@@ -156,14 +156,14 @@ function DetalleIngresoModal({
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
       <div
-        className="relative z-10 w-full max-w-md rounded-3xl border border-white/10 bg-[#0e0e1a] shadow-2xl overflow-hidden"
+        className="relative z-10 w-full max-w-md max-h-[90vh] flex flex-col rounded-3xl border border-white/10 bg-[#0e0e1a] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Glow */}
         <div className="absolute -top-20 left-1/2 -translate-x-1/2 h-40 w-40 rounded-full bg-emerald-600/15 blur-3xl pointer-events-none" />
 
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4 shrink-0">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 ring-1 ring-emerald-500/30">
               <TrendingUp className="h-4 w-4 text-emerald-400" strokeWidth={1.5} />
@@ -201,7 +201,7 @@ function DetalleIngresoModal({
         </div>
 
         {/* Contenido */}
-        <div className="px-6 py-5 space-y-3">
+        <div className="px-6 py-5 space-y-3 flex-1 overflow-y-auto">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-4">
             Desglose por forma de pago
           </p>
@@ -359,7 +359,7 @@ function DetalleIngresoModal({
         </div>
 
         {/* Footer */}
-        <div className="border-t border-white/10 px-6 py-4 flex justify-end">
+        <div className="border-t border-white/10 px-6 py-4 flex justify-end shrink-0">
           <button
             onClick={onClose}
             className="rounded-xl border border-white/10 bg-white/5 px-5 py-2 text-sm font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-all cursor-pointer"

@@ -148,7 +148,7 @@ export async function registrarMantenimientoAction(
   // Mano de Obra en USD: solo el monto USD directo
   const moUSD = moCostoUSD;
 
-  if (!financiado && repSubtotalUSD <= 0 && moUSD <= 0 && precioBsRepuestos <= 0 && precioBsManoObra <= 0) {
+  if (repSubtotalUSD <= 0 && moUSD <= 0 && precioBsRepuestos <= 0 && precioBsManoObra <= 0) {
     return { success: false, error: "Debe ingresar un monto en dólares o bolívares para las piezas o la mano de obra." };
   }
 
@@ -156,7 +156,18 @@ export async function registrarMantenimientoAction(
 
   // ── Insertar registro unificado ─────────────────────────
   const totalCostoUSD  = repSubtotalUSD + moUSD;
+  const totalBsDirecto = precioBsRepuestos + precioBsManoObra;
   const costoBolivares = tasaCambio && tasaCambio > 0 ? Number((totalCostoUSD * tasaCambio).toFixed(2)) : null;
+
+  // Si es financiado, guardamos el monto total comprometido en notas para mostrarlo en Financiamiento
+  // sin sumarlo aún como gasto pagado en el dashboard hasta que se registren abonos.
+  if (financiado) {
+    const financiadoTag = `<!--FINANCIADO_MONTO:${JSON.stringify({
+      usd: Number(totalCostoUSD.toFixed(2)),
+      bs: Number(totalBsDirecto.toFixed(2)),
+    })}-->`;
+    notas = notas ? `${notas}\n\n${financiadoTag}` : financiadoTag;
+  }
 
   const { data, error } = await supabase
     .from("registros_mantenimiento")
@@ -166,15 +177,15 @@ export async function registrarMantenimientoAction(
       fecha,
       rep_concepto:      repConcepto,
       rep_cantidad:      repCantidad,
-      rep_costo_unitario: Number(repUnitUSD.toFixed(2)),
+      rep_costo_unitario: financiado ? 0 : Number(repUnitUSD.toFixed(2)),
       mo_concepto:       finalMoConcepto,
-      mo_costo:          Number(moUSD.toFixed(2)),
+      mo_costo:          financiado ? 0 : Number(moUSD.toFixed(2)),
       tasa_cambio:       tasaCambio ?? null,
-      costo_bolivares:   costoBolivares,
+      costo_bolivares:   financiado ? null : costoBolivares,
       proveedor:         proveedor || null,
       notas:             notas || null,
-      precio_bs_repuestos: precioBsRepuestos > 0 ? Number(precioBsRepuestos.toFixed(2)) : 0,
-      precio_bs_mano_obra: precioBsManoObra > 0 ? Number(precioBsManoObra.toFixed(2)) : 0,
+      precio_bs_repuestos: financiado ? 0 : (precioBsRepuestos > 0 ? Number(precioBsRepuestos.toFixed(2)) : 0),
+      precio_bs_mano_obra: financiado ? 0 : (precioBsManoObra > 0 ? Number(precioBsManoObra.toFixed(2)) : 0),
       abono:               abono > 0 ? Number(abono.toFixed(2)) : 0,
       financiado,
     })

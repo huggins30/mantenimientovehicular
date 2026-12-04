@@ -31,11 +31,12 @@ import {
   registrarPagoFinanciamientoAction,
   eliminarPagoFinanciamientoAction,
 } from "@/app/actions/financiamiento";
-import type {
-  OtroEgreso,
-  RegistroMantenimiento,
-  PagoFinanciamiento,
-  Unidad,
+import {
+  parseFinanciadoMonto,
+  type OtroEgreso,
+  type RegistroMantenimiento,
+  type PagoFinanciamiento,
+  type Unidad,
 } from "@/lib/types";
 
 interface FinanciamientoPanelProps {
@@ -121,29 +122,35 @@ export function FinanciamientoPanel({
 
   // Unificar lista de financiados
   const items: FinanciadoItem[] = [
-    ...mantenimientos.map((m) => ({
-      key: `man-${m.id}`,
-      tipo: "mantenimiento" as const,
-      id: m.id,
-      unidadId: m.unidad_id,
-      fecha: m.fecha,
-      concepto: m.rep_concepto || m.mo_concepto || "Mantenimiento General",
-      montoOriginalUSD: m.costo_total,
-      montoOriginalBs: (m.precio_bs_repuestos || 0) + (m.precio_bs_mano_obra || 0),
-      notas: m.notas,
-      proveedor: m.proveedor,
-    })),
-    ...otrosEgresos.map((oe) => ({
-      key: `oe-${oe.id}`,
-      tipo: "otro_egreso" as const,
-      id: oe.id,
-      unidadId: oe.unidad_id ?? 0,
-      fecha: oe.fecha,
-      concepto: oe.concepto,
-      montoOriginalUSD: oe.tipo_moneda === "USD" ? oe.monto_usd : 0,
-      montoOriginalBs: oe.tipo_moneda === "BS" ? oe.monto_bs : 0,
-      notas: oe.notas,
-    })),
+    ...mantenimientos.map((m) => {
+      const mf = parseFinanciadoMonto(m.notas);
+      return {
+        key: `man-${m.id}`,
+        tipo: "mantenimiento" as const,
+        id: m.id,
+        unidadId: m.unidad_id,
+        fecha: m.fecha,
+        concepto: m.rep_concepto || m.mo_concepto || "Mantenimiento General",
+        montoOriginalUSD: mf?.usd ? mf.usd : m.costo_total,
+        montoOriginalBs: mf?.bs ? mf.bs : (m.precio_bs_repuestos || 0) + (m.precio_bs_mano_obra || 0),
+        notas: m.notas,
+        proveedor: m.proveedor,
+      };
+    }),
+    ...otrosEgresos.map((oe) => {
+      const mf = parseFinanciadoMonto(oe.notas);
+      return {
+        key: `oe-${oe.id}`,
+        tipo: "otro_egreso" as const,
+        id: oe.id,
+        unidadId: oe.unidad_id ?? 0,
+        fecha: oe.fecha,
+        concepto: oe.concepto,
+        montoOriginalUSD: mf?.usd ? mf.usd : (oe.tipo_moneda === "USD" ? oe.monto_usd : 0),
+        montoOriginalBs: mf?.bs ? mf.bs : (oe.tipo_moneda === "BS" ? oe.monto_bs : 0),
+        notas: oe.notas,
+      };
+    }),
   ].sort((a, b) => (b.fecha > a.fecha ? 1 : -1));
 
   // Filtrado
@@ -499,8 +506,40 @@ export function FinanciamientoPanel({
                   )}
                 </div>
 
-                {/* Resumen de pagos registrados */}
+                {/* Resumen de monto financiado y pagos registrados */}
                 <div className="rounded-xl border border-white/5 bg-white/[0.02] p-3 space-y-2">
+                  {((item.montoOriginalUSD ?? 0) > 0 || (item.montoOriginalBs ?? 0) > 0) && (() => {
+                    const origUSD = item.montoOriginalUSD ?? 0;
+                    const origBs = item.montoOriginalBs ?? 0;
+                    const restUSD = Math.max(0, origUSD - totales.usd);
+                    const restBs = Math.max(0, origBs - totales.bs);
+                    return (
+                      <div className="space-y-1.5 border-b border-white/5 pb-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-400">Monto financiado:</span>
+                          <div className="text-right font-mono font-bold text-blue-300 space-y-0.5">
+                            {origUSD > 0 && <p>{formatUSD(origUSD)}</p>}
+                            {origBs > 0 && <p className="text-cyan-300">{formatBs(origBs)}</p>}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-slate-400">Restante por pagar:</span>
+                          <div className="text-right font-mono font-bold space-y-0.5">
+                            {origUSD > 0 && (
+                              <p className={restUSD <= 0 ? "text-emerald-400" : "text-amber-300"}>
+                                {formatUSD(restUSD)}
+                              </p>
+                            )}
+                            {origBs > 0 && (
+                              <p className={restBs <= 0 ? "text-emerald-400" : "text-amber-300"}>
+                                {formatBs(restBs)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-400 flex items-center gap-1.5">
                       <History className="h-3.5 w-3.5 text-slate-500" />
@@ -565,11 +604,11 @@ export function FinanciamientoPanel({
           <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
 
           <div
-            className="relative z-10 w-full max-w-lg rounded-3xl border border-white/10 bg-[#0e0e1a] shadow-2xl overflow-hidden"
+            className="relative z-10 w-full max-w-lg max-h-[90vh] flex flex-col rounded-3xl border border-white/10 bg-[#0e0e1a] shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Modal */}
-            <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-white/10 px-6 py-4 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/20 ring-1 ring-blue-500/30">
                   <CreditCard className="h-5 w-5 text-blue-400" />
@@ -590,7 +629,43 @@ export function FinanciamientoPanel({
             </div>
 
             {/* Contenido Modal */}
-            <div className="px-6 py-5 space-y-4 max-h-[calc(85vh-100px)] overflow-y-auto">
+            <div className="px-6 py-5 space-y-4 flex-1 overflow-y-auto">
+              {/* Resumen de saldo financiado dentro del modal */}
+              {((modalItem.montoOriginalUSD ?? 0) > 0 || (modalItem.montoOriginalBs ?? 0) > 0) && (() => {
+                const modalTotales = getTotalesForItem(modalItem);
+                const origUSD = modalItem.montoOriginalUSD ?? 0;
+                const origBs = modalItem.montoOriginalBs ?? 0;
+                const restUSD = Math.max(0, origUSD - modalTotales.usd);
+                const restBs = Math.max(0, origBs - modalTotales.bs);
+                return (
+                  <div className="grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-center">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">Financiado</p>
+                      {origUSD > 0 && <p className="font-mono text-xs font-bold text-blue-300 mt-0.5">{formatUSD(origUSD)}</p>}
+                      {origBs > 0 && <p className="font-mono text-xs font-bold text-cyan-300 mt-0.5">{formatBs(origBs)}</p>}
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">Pagado</p>
+                      {origUSD > 0 && <p className="font-mono text-xs font-bold text-emerald-300 mt-0.5">{formatUSD(modalTotales.usd)}</p>}
+                      {origBs > 0 && <p className="font-mono text-xs font-bold text-cyan-300 mt-0.5">{formatBs(modalTotales.bs)}</p>}
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400">Restante</p>
+                      {origUSD > 0 && (
+                        <p className={`font-mono text-xs font-bold mt-0.5 ${restUSD <= 0 ? "text-emerald-400" : "text-amber-300"}`}>
+                          {formatUSD(restUSD)}
+                        </p>
+                      )}
+                      {origBs > 0 && (
+                        <p className={`font-mono text-xs font-bold mt-0.5 ${restBs <= 0 ? "text-emerald-400" : "text-amber-300"}`}>
+                          {formatBs(restBs)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {pagoError && (
                 <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
                   <AlertCircle className="h-4 w-4 shrink-0" />

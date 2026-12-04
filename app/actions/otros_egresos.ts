@@ -30,7 +30,7 @@ export async function registrarOtroEgresoAction(
   const montoUsd   = Number(formData.get("monto_usd"))  || 0;
   const montoBs    = Number(formData.get("monto_bs"))   || 0;
   const fecha      = String(formData.get("fecha") ?? "").trim();
-  const notas      = String(formData.get("notas") ?? "").trim() || null;
+  let notas      = String(formData.get("notas") ?? "").trim() || null;
   const financiado = formData.get("financiado") === "true";
 
   // Validaciones
@@ -43,14 +43,21 @@ export async function registrarOtroEgresoAction(
   if (!fecha) {
     return { success: false, error: "La fecha es requerida." };
   }
-  // Solo validar monto si NO está financiado
-  if (!financiado) {
-    if (tipoMoneda === "USD" && montoUsd <= 0) {
-      return { success: false, error: "El monto en dólares debe ser mayor a cero." };
-    }
-    if (tipoMoneda === "BS" && montoBs <= 0) {
-      return { success: false, error: "El monto en bolívares debe ser mayor a cero." };
-    }
+  if (tipoMoneda === "USD" && montoUsd <= 0) {
+    return { success: false, error: "El monto en dólares debe ser mayor a cero." };
+  }
+  if (tipoMoneda === "BS" && montoBs <= 0) {
+    return { success: false, error: "El monto en bolívares debe ser mayor a cero." };
+  }
+
+  // Si es financiado, guardamos el monto comprometido en notas para mostrarlo en Financiamiento
+  // sin descontarlo aún del dashboard hasta que se registren pagos.
+  if (financiado) {
+    const financiadoTag = `<!--FINANCIADO_MONTO:${JSON.stringify({
+      usd: tipoMoneda === "USD" ? Number(montoUsd.toFixed(2)) : 0,
+      bs:  tipoMoneda === "BS"  ? Number(montoBs.toFixed(2))  : 0,
+    })}-->`;
+    notas = notas ? `${notas}\n\n${financiadoTag}` : financiadoTag;
   }
 
   const { data, error } = await supabase

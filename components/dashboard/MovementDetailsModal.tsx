@@ -28,12 +28,14 @@ import {
   Receipt,
   Wallet,
   CreditCard,
+  Eye,
 } from "lucide-react";
-import type {
-  FinancialSummary,
-  Unidad,
+import {
+  isUnidadOtra,
+  stripFinanciadoMontoTag,
+  type FinancialSummary,
+  type Unidad,
 } from "@/lib/types";
-import { isUnidadOtra } from "@/lib/types";
 
 export type MetricType =
   | "ingresos_dolares"
@@ -49,7 +51,8 @@ export type MetricType =
   | "otros_ingresos_bs"
   | "otros_egresos_usd"
   | "otros_egresos_bs"
-  | "financiamiento";
+  | "financiamiento"
+  | "compras_dolares_bs";
 
 interface MovementDetailsModalProps {
   isOpen: boolean;
@@ -131,17 +134,29 @@ export function MovementDetailsModal({
   resumenPorUnidad = [],
 }: MovementDetailsModalProps) {
   const [search, setSearch] = useState("");
+  const [selectedRow, setSelectedRow] = useState<MovementRow | null>(null);
+
+  // Resetear detalle al cerrar o cambiar de métrica
+  useEffect(() => {
+    if (!isOpen) setSelectedRow(null);
+  }, [isOpen, metricType]);
 
   // Cerrar con Escape
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        if (selectedRow) {
+          setSelectedRow(null);
+        } else {
+          onClose();
+        }
+      }
     }
     if (isOpen) {
       window.addEventListener("keydown", handleKeyDown);
     }
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, selectedRow]);
 
   // Mapa de unidades para resolver nombres en vista global
   const unidadesMap = useMemo(() => {
@@ -200,6 +215,15 @@ export function MovementDetailsModal({
           color: "purple",
           badgeText: "Gastos Bs",
           totalDisplay: formatBs(summary.totalGastosBsDirecto ?? 0),
+        };
+      case "compras_dolares_bs":
+        return {
+          title: "Bs Invertidos en Compra de Dólares",
+          subtitle: `Equivalente a ${formatUSD(summary.totalDolaresComprados ?? 0)} comprados`,
+          icon: ArrowRightLeft,
+          color: "amber",
+          badgeText: "Compra Divisas",
+          totalDisplay: formatBs(summary.totalBsUsadosCompras ?? 0),
         };
       case "mantenimiento_aceite":
         return {
@@ -605,7 +629,7 @@ export function MovementDetailsModal({
             fecha: o.fecha,
             unidadId: o.unidad_id,
             concepto: o.concepto,
-            detalle: o.notas || "Gasto adicional registrado",
+            detalle: stripFinanciadoMontoTag(o.notas) || "Gasto adicional registrado",
             montoPrincipal: moneda === "USD" ? formatUSD(o.monto_usd) : formatBs(o.monto_bs),
           }));
       }
@@ -659,6 +683,32 @@ export function MovementDetailsModal({
               montoPrincipal: isUsd ? formatUSD(Number(p.monto_usd) || 0) : formatBs(Number(p.monto_bs) || 0),
               montoSecundario: !isUsd && (Number(p.monto_usd) || 0) > 0 ? formatUSD(Number(p.monto_usd) || 0) : undefined,
               tag: reg ? "Repuestos" : "Otro Egreso",
+            };
+          });
+      }
+
+      case "compras_dolares_bs": {
+        const list = movimientos.comprasDolares ?? [];
+        return list
+          .filter((c) =>
+            matchSearch(
+              c.fecha,
+              "Compra de Dólares",
+              c.notas,
+              isGlobal ? getUnitLabel(c.unidad_id) : undefined
+            )
+          )
+          .map((c) => {
+            const costoBs = Number(c.costo_bolivares) || ((Number(c.cantidad_dolares) || 0) * (Number(c.tasa_cambio) || 0));
+            return {
+              id: `compra-inv-${c.id}`,
+              fecha: c.fecha,
+              unidadId: c.unidad_id,
+              concepto: `Compra de ${formatUSD(Number(c.cantidad_dolares) || 0)}`,
+              detalle: c.notas ? `${c.notas} · Tasa: Bs ${(Number(c.tasa_cambio) || 0).toLocaleString("es-VE", { minimumFractionDigits: 2 })}` : `Tasa: Bs ${(Number(c.tasa_cambio) || 0).toLocaleString("es-VE", { minimumFractionDigits: 2 })}`,
+              montoPrincipal: formatBs(costoBs),
+              montoSecundario: `+${formatUSD(Number(c.cantidad_dolares) || 0)}`,
+              tag: "Compra Divisas",
             };
           });
       }
@@ -957,15 +1007,27 @@ export function MovementDetailsModal({
                       </div>
                     </div>
 
-                    <div className="text-left sm:text-right shrink-0 mt-1 sm:mt-0">
-                      <p className={`font-mono text-base font-bold ${style.text}`}>
-                        {row.montoPrincipal}
-                      </p>
-                      {row.montoSecundario && (
-                        <p className="text-[11px] font-mono text-slate-400 mt-0.5">
-                          {row.montoSecundario}
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 mt-1 sm:mt-0">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRow(row)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white hover:border-white/20 transition-all cursor-pointer"
+                        title="Ver detalle completo"
+                        aria-label="Ver detalle completo"
+                      >
+                        <Eye className="h-4 w-4 text-slate-400" />
+                      </button>
+
+                      <div className="text-right">
+                        <p className={`font-mono text-base font-bold ${style.text}`}>
+                          {row.montoPrincipal}
                         </p>
-                      )}
+                        {row.montoSecundario && (
+                          <p className="text-[11px] font-mono text-slate-400 mt-0.5">
+                            {row.montoSecundario}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -987,6 +1049,121 @@ export function MovementDetailsModal({
           </button>
         </div>
       </div>
+
+      {/* Sub-modal: Detalle completo del movimiento seleccionado */}
+      {selectedRow && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedRow(null);
+          }}
+        >
+          <div
+            className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl border border-white/15 bg-[#121223] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 bg-white/[0.03] shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className={`flex h-9 w-9 items-center justify-center rounded-xl shrink-0 ring-1 ${style.bg} ${style.ring}`}>
+                  <Eye className={`h-4 w-4 ${style.text}`} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-sm font-bold text-white">Detalle del Movimiento</h4>
+                  <p className="text-[11px] text-slate-400 truncate">{meta.title}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedRow(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition-all cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 flex-1 overflow-y-auto">
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Monto</p>
+                  <p className={`font-mono text-xl font-bold mt-0.5 ${style.text}`}>
+                    {selectedRow.montoPrincipal}
+                  </p>
+                  {selectedRow.montoSecundario && (
+                    <p className="text-xs font-mono text-slate-400 mt-0.5">
+                      {selectedRow.montoSecundario}
+                    </p>
+                  )}
+                </div>
+                <div className="text-right space-y-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fecha</p>
+                  <p className="text-xs font-medium text-slate-200 inline-flex items-center gap-1.5">
+                    <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
+                    {formatDate(selectedRow.fecha)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3 text-sm">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Concepto</p>
+                  <p className="text-white font-semibold break-words">{selectedRow.concepto}</p>
+                </div>
+
+                {selectedRow.unidadId && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Unidad</p>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200 bg-white/5 border border-white/10 px-2.5 py-1 rounded-lg">
+                      <Car className="h-3.5 w-3.5 text-slate-400" />
+                      {getUnitLabel(selectedRow.unidadId)}
+                    </span>
+                  </div>
+                )}
+
+                {selectedRow.detalle && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Detalle / Descripción</p>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs text-slate-300 leading-relaxed whitespace-pre-wrap break-words">
+                      {selectedRow.detalle}
+                    </div>
+                  </div>
+                )}
+
+                {(selectedRow.comprobante || selectedRow.tag) && (
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    {selectedRow.comprobante && (
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Comprobante</p>
+                        <span className="font-mono text-xs text-slate-300 bg-white/5 border border-white/10 px-2.5 py-1 rounded-lg inline-block">
+                          {selectedRow.comprobante}
+                        </span>
+                      </div>
+                    )}
+                    {selectedRow.tag && (
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Categoría</p>
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-lg border border-violet-500/30 bg-violet-500/15 text-violet-300 inline-block">
+                          {selectedRow.tag}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="border-t border-white/10 px-5 py-3 bg-white/[0.02] flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedRow(null)}
+                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-all cursor-pointer"
+              >
+                Cerrar detalle
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

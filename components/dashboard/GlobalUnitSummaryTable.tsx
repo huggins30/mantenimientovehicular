@@ -136,13 +136,13 @@ function ReporteModal({
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
 
       <div
-        className="relative z-10 w-full max-w-lg rounded-3xl border border-white/10 bg-[#0e0e1a] shadow-2xl overflow-hidden"
+        className="relative z-10 w-full max-w-lg max-h-[90vh] flex flex-col rounded-3xl border border-white/10 bg-[#0e0e1a] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-48 w-48 rounded-full bg-violet-600/20 blur-3xl pointer-events-none" />
 
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-5">
+        <div className="flex items-center justify-between border-b border-white/10 px-6 py-5 shrink-0">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/20 ring-1 ring-violet-500/30">
               <Car className="h-5 w-5 text-violet-400" strokeWidth={1.5} />
@@ -170,7 +170,7 @@ function ReporteModal({
 
         {/* Aviso unidades clasificadas como Otra */}
         {isUnidadOtra(row.tipo_unidad) && (
-          <div className="mx-6 mt-4 flex items-center gap-2 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-2">
+          <div className="mx-6 mt-4 flex items-center gap-2 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 shrink-0">
             <EyeOff className="h-4 w-4 text-yellow-400 shrink-0" />
             <p className="text-xs text-yellow-300 font-medium">
               Esta unidad está clasificada como <strong>Otra</strong> — sus ingresos y egresos <strong>no se incluyen</strong> en el Resumen General de la flota.
@@ -179,7 +179,7 @@ function ReporteModal({
         )}
 
         {/* Contenido */}
-        <div className="px-6 py-5 space-y-5">
+        <div className="px-6 py-5 space-y-5 flex-1 overflow-y-auto">
           {/* Barras de métricas */}
           <div className="space-y-3">
             {items.map((item) => {
@@ -303,7 +303,7 @@ function ReporteModal({
         </div>
 
         {/* Footer */}
-        <div className="border-t border-white/10 px-6 py-4 flex justify-end">
+        <div className="border-t border-white/10 px-6 py-4 flex justify-end shrink-0">
           <button
             onClick={onClose}
             className="rounded-xl border border-white/10 bg-white/5 px-5 py-2 text-sm font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-all"

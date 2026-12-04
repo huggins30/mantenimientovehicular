@@ -130,12 +130,12 @@ export function OtrosEgresosForm({ unidad, unidades = [] }: OtrosEgresosFormProp
           <p className={`text-sm font-semibold ${financiado ? "text-blue-300" : "text-slate-300"}`}>
             Financiado
           </p>
-          <p className="text-xs text-slate-500">El monto se oculta y aparece en la sección de Financiamiento</p>
+          <p className="text-xs text-slate-500">Indica el monto; se gestionará en la sección de Financiamiento</p>
         </div>
       </div>
 
       {/* Tipo de Moneda */}
-      <div className={`space-y-1.5 transition-opacity ${financiado ? "opacity-50 pointer-events-none" : ""}`}>
+      <div className="space-y-1.5">
         <label htmlFor="oe-tipo_moneda" className="block text-xs font-medium text-slate-400 uppercase tracking-wider">
           Tipo de Moneda <span className="text-red-400">*</span>
         </label>
@@ -165,9 +165,9 @@ export function OtrosEgresosForm({ unidad, unidades = [] }: OtrosEgresosFormProp
       </div>
 
       {/* Monto USD */}
-      <div id="oe-usd-group" className={`space-y-1.5 transition-opacity ${financiado ? "opacity-50 pointer-events-none" : ""}`}>
+      <div id="oe-usd-group" className="space-y-1.5">
         <label htmlFor="oe-monto_usd" className="block text-xs font-medium text-slate-400 uppercase tracking-wider">
-          Monto en Dólares (USD) {!financiado && <span className="text-red-400">*</span>}
+          Monto en Dólares (USD) <span className="text-red-400">*</span>
         </label>
         <div className="relative">
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
@@ -179,7 +179,7 @@ export function OtrosEgresosForm({ unidad, unidades = [] }: OtrosEgresosFormProp
             type="number"
             step="0.01"
             min="0"
-            placeholder={financiado ? "Financiado" : "0.00"}
+            placeholder="0.00"
             defaultValue=""
             className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-9 pr-4 text-sm text-white placeholder-slate-600 focus:border-rose-500/50 focus:outline-none focus:ring-1 focus:ring-rose-500/30 transition-all"
           />
@@ -187,9 +187,9 @@ export function OtrosEgresosForm({ unidad, unidades = [] }: OtrosEgresosFormProp
       </div>
 
       {/* Monto BS */}
-      <div id="oe-bs-group" className={`space-y-1.5 hidden transition-opacity ${financiado ? "opacity-50 pointer-events-none" : ""}`}>
+      <div id="oe-bs-group" className="space-y-1.5 hidden">
         <label htmlFor="oe-monto_bs" className="block text-xs font-medium text-slate-400 uppercase tracking-wider">
-          Monto en Bolívares (Bs) {!financiado && <span className="text-red-400">*</span>}
+          Monto en Bolívares (Bs) <span className="text-red-400">*</span>
         </label>
         <div className="relative">
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
@@ -201,7 +201,7 @@ export function OtrosEgresosForm({ unidad, unidades = [] }: OtrosEgresosFormProp
             type="number"
             step="0.01"
             min="0"
-            placeholder={financiado ? "Financiado" : "0.00"}
+            placeholder="0.00"
             defaultValue=""
             className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-9 pr-4 text-sm text-white placeholder-slate-600 focus:border-orange-500/50 focus:outline-none focus:ring-1 focus:ring-orange-500/30 transition-all"
           />

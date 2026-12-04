@@ -226,7 +226,7 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
             <p className={`text-sm font-semibold ${financiado ? "text-blue-300" : "text-slate-300"}`}>
               Financiado
             </p>
-            <p className="text-xs text-slate-500">Los montos se ocultan y aparecen en la sección de Financiamiento</p>
+            <p className="text-xs text-slate-500">Indica el monto total; se gestionará en la sección de Financiamiento</p>
           </div>
         </div>
 
@@ -414,7 +414,7 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
                 </div>
 
                 {/* Tres campos: Costo USD | Monto Bs (read-only, calculado) | Precio Bs Directo */}
-                <div className={`grid grid-cols-1 sm:grid-cols-3 gap-2.5 transition-opacity ${financiado ? "opacity-50 pointer-events-none" : ""}`}>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {/* Costo Unitario USD */}
                   <div className="space-y-1">
                     <label className="block text-[11px] font-medium text-slate-400">
@@ -426,8 +426,8 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
                         type="number"
                         min="0"
                         step="0.01"
-                        placeholder={financiado ? "Financiado" : "0.00"}
-                        value={financiado ? "" : p.costoUSD}
+                        placeholder="0.00"
+                        value={p.costoUSD}
                         onChange={(e) => actualizarPieza(p.id, "costoUSD", e.target.value)}
                         className="w-full rounded-xl border border-white/10 bg-white/5 pl-9 pr-3 py-2 text-sm text-white placeholder-slate-500 outline-none transition-all hover:border-white/20 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/40"
                       />
@@ -440,9 +440,7 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
                       Subtotal ($)
                     </label>
                     <div className="flex items-center rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-mono text-slate-300 h-[38px]">
-                      {financiado ? (
-                        <span className="text-blue-300 font-semibold text-xs">Financiado</span>
-                      ) : p.itemSubUSD > 0 ? (
+                      {p.itemSubUSD > 0 ? (
                         formatUSD(p.itemSubUSD)
                       ) : (
                         <span className="text-slate-600">—</span>
@@ -461,8 +459,8 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
                         type="number"
                         min="0"
                         step="0.01"
-                        placeholder={financiado ? "Financiado" : "0.00"}
-                        value={financiado ? "" : p.precioBsDirecto}
+                        placeholder="0.00"
+                        value={p.precioBsDirecto}
                         onChange={(e) => actualizarPieza(p.id, "precioBsDirecto", e.target.value)}
                         className="w-full rounded-xl border border-purple-500/30 bg-purple-500/10 pl-9 pr-3 py-2 text-sm font-mono text-purple-200 placeholder-slate-500 outline-none transition-all hover:border-purple-500/50 focus:border-purple-400 focus:ring-1 focus:ring-purple-500/40"
                       />
@@ -499,14 +497,14 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
                 <Calculator className="h-3.5 w-3.5" />
                 Subtotal Piezas ({totalPiezasCount} {totalPiezasCount === 1 ? "unidad" : "unidades"} en {piezas.length} {piezas.length === 1 ? "ítem" : "ítems"})
               </span>
-              <span className={`font-mono text-sm sm:text-base font-bold ${financiado ? "text-blue-300" : "text-amber-300"}`}>
-                {financiado ? "Financiado" : formatUSD(subtotalRepUSD)}
+              <span className="font-mono text-sm sm:text-base font-bold text-amber-300">
+                {formatUSD(subtotalRepUSD)}
               </span>
             </div>
           </div>
 
           {/* Total Bs Directo de todas las piezas (si hay) */}
-          {!financiado && totalBsDirectoRepuestos > 0 && (
+          {totalBsDirectoRepuestos > 0 && (
             <div className="rounded-lg border border-purple-500/20 bg-purple-500/10 p-2.5">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-purple-300">
@@ -561,7 +559,7 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
           </div>
 
           {/* Costo USD | Subtotal (read-only) | Precio Bs Directo */}
-          <div className={`grid grid-cols-1 sm:grid-cols-3 gap-2.5 transition-opacity ${financiado ? "opacity-50 pointer-events-none" : ""}`}>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {/* Costo Mano de Obra USD */}
             <div className="space-y-1.5">
               <label htmlFor="mo_costo" className="block text-xs font-medium text-slate-400">
@@ -575,8 +573,8 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
                   type="number"
                   min="0"
                   step="0.01"
-                  placeholder={financiado ? "Financiado" : "0.00"}
-                  value={financiado ? "" : costoManoUSD}
+                  placeholder="0.00"
+                  value={costoManoUSD}
                   onChange={(e) => setCostoManoUSD(e.target.value)}
                   className="w-full rounded-xl border border-white/10 bg-white/5 pl-9 pr-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition-all hover:border-white/20 focus:border-orange-500/60 focus:ring-1 focus:ring-orange-500/40"
                 />
@@ -589,9 +587,7 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
                 Subtotal ($)
               </label>
               <div className="flex items-center rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm font-mono text-slate-300 h-[42px]">
-                {financiado ? (
-                  <span className="text-blue-300 font-semibold text-xs">Financiado</span>
-                ) : subtotalManoUSD > 0 ? (
+                {subtotalManoUSD > 0 ? (
                   formatUSD(subtotalManoUSD)
                 ) : (
                   <span className="text-slate-600">—</span>
@@ -611,8 +607,8 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
                   type="number"
                   min="0"
                   step="0.01"
-                  placeholder={financiado ? "Financiado" : "0.00"}
-                  value={financiado ? "" : precioBsMano}
+                  placeholder="0.00"
+                  value={precioBsMano}
                   onChange={(e) => setPrecioBsMano(e.target.value)}
                   className="w-full rounded-xl border border-purple-500/30 bg-purple-500/10 pl-9 pr-3 py-2.5 text-sm font-mono text-purple-200 placeholder-slate-500 outline-none transition-all hover:border-purple-500/50 focus:border-purple-400 focus:ring-1 focus:ring-purple-500/40"
                 />
@@ -621,7 +617,7 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
           </div>
 
           {/* Total Bs Directo Mano de Obra (si hay) */}
-          {!financiado && (parseFloat(precioBsMano) || 0) > 0 && (
+          {(parseFloat(precioBsMano) || 0) > 0 && (
             <div className="rounded-lg border border-purple-500/20 bg-purple-500/10 p-2.5">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-purple-300">
@@ -696,20 +692,19 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
                 Total Mantenimiento (USD)
               </span>
             </div>
-            <span className="font-mono text-lg font-bold text-violet-200">
-              {financiado ? (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/20 px-2.5 py-1 text-xs font-bold text-blue-300">
-                  <CreditCard className="h-3.5 w-3.5" /> Financiado
+            <span className="font-mono text-lg font-bold text-violet-200 flex items-center gap-2">
+              {financiado && (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/20 px-2 py-0.5 text-[11px] font-bold text-blue-300">
+                  <CreditCard className="h-3 w-3" /> Financiado
                 </span>
-              ) : (
-                formatUSD(totalGeneralUSD)
               )}
+              {formatUSD(totalGeneralUSD)}
             </span>
           </div>
 
           <div className="border-t border-violet-500/20 pt-2 space-y-1.5">
             {/* ── Resumen Bs Directo ── */}
-            {!financiado && (totalBsDirectoRepuestos > 0 || (parseFloat(precioBsMano) || 0) > 0) && (
+            {(totalBsDirectoRepuestos > 0 || (parseFloat(precioBsMano) || 0) > 0) && (
               <div className="flex items-center justify-between rounded-lg border border-purple-500/20 bg-purple-500/10 px-3 py-1.5">
                 <span className="text-xs font-semibold text-purple-300 flex items-center gap-1">
                   <Banknote className="h-3.5 w-3.5 text-purple-400" />
@@ -723,13 +718,7 @@ export function MantenimientoForm({ unidad }: MantenimientoFormProps) {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-400 gap-1">
               <span>Incluye Piezas y Mano de Obra:</span>
               <span className="font-mono text-slate-300">
-                {financiado ? (
-                  <span className="text-blue-300 font-semibold">Montos ocultos temporalmente</span>
-                ) : (
-                  <>
-                    Piezas: <strong className="text-amber-300">{formatUSD(subtotalRepUSD)}</strong> + Mano de Obra: <strong className="text-orange-300">{formatUSD(subtotalManoUSD)}</strong>
-                  </>
-                )}
+                Piezas: <strong className="text-amber-300">{formatUSD(subtotalRepUSD)}</strong> + Mano de Obra: <strong className="text-orange-300">{formatUSD(subtotalManoUSD)}</strong>
               </span>
             </div>
           </div>
